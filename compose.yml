@@ -1,0 +1,76 @@
+# Compose configuration file
+#
+# References:
+#
+# * Compose Specification | Compose file reference | Reference | Docker Docs
+#   https://docs.docker.com/compose/compose-file/
+#
+# Copyright 2025 林博仁(Buo-ren Lin) <buo.ren.lin@gmail.com>
+# SPDX-License-Identifier: CC-BY-SA-4.0
+name: librenms
+services:
+  # Environment for developing the project
+  dev-environment:
+    container_name: librenms-dev
+    hostname: librenms-dev
+    image: ubuntu:24.04
+    volumes:
+      - type: bind
+        source: ./
+        target: /opt/librenms
+    environment: &common-env
+      # Pass host proxy settings to the container
+      - http_proxy
+      - HTTP_PROXY
+      - https_proxy
+      - HTTPS_PROXY
+      - no_proxy
+      - NO_PROXY
+
+      # Set this environment variable to your local timezone settings for proper operation timestamp
+      #- TZ=CST-8
+
+      # Avoid debconf interactive prompts on Debian-like systems
+      - DEBIAN_FRONTEND=noninteractive
+    init: true
+    command: sleep infinity
+    profiles:
+      - dev
+    ports:
+      - 127.0.0.1:8000:8000
+
+  # Environment for testing the project
+  test-environment:
+    container_name: librenms-test
+    hostname: librenms-test
+    image: ubuntu:24.04
+    volumes:
+      - type: bind
+        source: ./
+        target: /opt/librenms
+    environment: *common-env
+    init: true
+    command: sleep infinity
+    profiles:
+      - test
+
+  db:
+    image: mariadb:10.6
+    restart: always
+    command: --transaction-isolation=READ-COMMITTED
+    volumes:
+      - db:/var/lib/mysql
+    environment:
+      MYSQL_DATABASE: librenms
+      MYSQL_USER: librenms
+      MYSQL_PASSWORD: librenms
+      MYSQL_ROOT_PASSWORD: librenms
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  db:
